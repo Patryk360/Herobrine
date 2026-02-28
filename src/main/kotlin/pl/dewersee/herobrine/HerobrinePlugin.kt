@@ -3,27 +3,36 @@ package pl.dewersee.herobrine
 import org.bukkit.command.CommandSender
 import org.bukkit.entity.Zombie
 import org.bukkit.plugin.java.JavaPlugin
+import org.bukkit.attribute.Attribute
 import pl.dewersee.herobrine.commands.ReloadCommand
 import pl.dewersee.herobrine.commands.HerobrineCommand
 import pl.dewersee.herobrine.functions.HerobrineDeathListener
 import pl.dewersee.herobrine.functions.HerobrineTotem
 import pl.dewersee.herobrine.functions.HerobrineAttackListener
-import pl.dewersee.herobrine.functions.HerobrineAI
+import pl.dewersee.herobrine.functions.HerobrineAi
 import org.bukkit.command.Command as BukkitCommand
 
 class HerobrinePlugin : JavaPlugin() {
+
     override fun onEnable() {
         saveDefaultConfig()
-        logger.info("Herobrine plugin został włączony!")
+        logger.info("Herobrine plugin zostal wlaczony!")
 
         server.commandMap.register("herobrine", object : BukkitCommand("hreload") {
             override fun execute(sender: CommandSender, label: String, args: Array<out String>): Boolean {
                 return ReloadCommand(this@HerobrinePlugin).onCommand(sender, this, label, args)
             }
         })
+
         server.commandMap.register("herobrine", object : BukkitCommand("herobrine") {
+            val executor = HerobrineCommand(this@HerobrinePlugin)
+
             override fun execute(sender: CommandSender, label: String, args: Array<out String>): Boolean {
-                return HerobrineCommand(this@HerobrinePlugin).onCommand(sender, this, label, args)
+                return executor.onCommand(sender, this, label, args)
+            }
+
+            override fun tabComplete(sender: CommandSender, alias: String, args: Array<out String>): List<String> {
+                return executor.onTabComplete(sender, this, alias, args) ?: emptyList()
             }
         })
 
@@ -35,7 +44,7 @@ class HerobrinePlugin : JavaPlugin() {
     }
 
     override fun onDisable() {
-        logger.info("Herobrine plugin został wyłączony!")
+        logger.info("Herobrine plugin zostal wylaczony!")
     }
 
     private fun restoreHerobrineAI() {
@@ -43,13 +52,18 @@ class HerobrinePlugin : JavaPlugin() {
         for (world in server.worlds) {
             for (entity in world.entities) {
                 if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) {
-                    HerobrineAI(this, entity).runTaskTimer(this, 0L, 1L)
+                    entity.getAttribute(Attribute.MAX_HEALTH)?.baseValue = 150.0
+                    entity.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = 8.0
+                    entity.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = 0.32
+                    entity.getAttribute(Attribute.KNOCKBACK_RESISTANCE)?.baseValue = 1.0
+
+                    HerobrineAi(this, entity).runTaskTimer(this, 0L, 1L)
                     restoredCount++
                 }
             }
         }
         if (restoredCount > 0) {
-            logger.info("Przywrócono AI dla $restoredCount instancji Herobrine'a.")
+            logger.info("Przywrocono AI dla $restoredCount instancji Herobrine'a.")
         }
     }
 }

@@ -100,7 +100,7 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
 
         zombie.addPotionEffect(PotionEffect(PotionEffectType.INVISIBILITY, Int.MAX_VALUE, 1, false, false))
 
-        HerobrineAI(plugin, zombie).runTaskTimer(plugin, 0L, 1L)
+        HerobrineAi(plugin, zombie).runTaskTimer(plugin, 0L, 1L)
     }
 
     private fun setHerobrineSkin(meta: SkullMeta) {

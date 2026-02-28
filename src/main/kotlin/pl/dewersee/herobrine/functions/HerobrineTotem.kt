@@ -1,11 +1,8 @@
 package pl.dewersee.herobrine.functions
 
-import net.kyori.adventure.text.Component
-import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.Bukkit
 import org.bukkit.Color
 import org.bukkit.Material
-import org.bukkit.Sound
 import org.bukkit.attribute.Attribute
 import org.bukkit.entity.EntityType
 import org.bukkit.entity.Zombie
@@ -20,61 +17,43 @@ import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import java.lang.reflect.Field
-import java.util.*
+import java.util.UUID
 
 data class BlockPosition(val x: Int, val y: Int, val z: Int, val type: Material)
 
 class HerobrineTotem(val plugin: JavaPlugin) : Listener {
+
+    private val totemStructure = arrayOf(
+        BlockPosition(-1, -2, 1, Material.GOLD_BLOCK), BlockPosition(-1, -2, 0, Material.GOLD_BLOCK), BlockPosition(-1, -2, -1, Material.GOLD_BLOCK),
+        BlockPosition(0, -2, 1, Material.GOLD_BLOCK), BlockPosition(0, -2, 0, Material.MOSSY_COBBLESTONE), BlockPosition(0, -2, -1, Material.GOLD_BLOCK),
+        BlockPosition(1, -2, 1, Material.GOLD_BLOCK), BlockPosition(1, -2, 0, Material.GOLD_BLOCK), BlockPosition(1, -2, -1, Material.GOLD_BLOCK),
+        BlockPosition(-1, -1, 0, Material.REDSTONE_TORCH), BlockPosition(0, -1, 1, Material.REDSTONE_TORCH), BlockPosition(0, -1, 0, Material.NETHERRACK),
+        BlockPosition(0, -1, -1, Material.REDSTONE_TORCH), BlockPosition(1, -1, 0, Material.REDSTONE_TORCH)
+    )
 
     @EventHandler
     fun onBlockIgnite(event: BlockIgniteEvent) {
         val player = event.player ?: return
         val block = event.block
         val world = block.world
-
         val bl = world.getBlockAt(block.x, block.y - 1, block.z)
         if (bl.type != Material.NETHERRACK) return
 
-        val totemBlocks = arrayOf(
-            BlockPosition(-1, -2, 1, Material.GOLD_BLOCK), BlockPosition(-1, -2, 0, Material.GOLD_BLOCK), BlockPosition(-1, -2, -1, Material.GOLD_BLOCK),
-            BlockPosition(0, -2, 1, Material.GOLD_BLOCK), BlockPosition(0, -2, 0, Material.MOSSY_COBBLESTONE), BlockPosition(0, -2, -1, Material.GOLD_BLOCK),
-            BlockPosition(1, -2, 1, Material.GOLD_BLOCK), BlockPosition(1, -2, 0, Material.GOLD_BLOCK), BlockPosition(1, -2, -1, Material.GOLD_BLOCK),
-            BlockPosition(-1, -1, 1, Material.AIR), BlockPosition(-1, -1, 0, Material.REDSTONE_TORCH), BlockPosition(-1, -1, -1, Material.AIR),
-            BlockPosition(0, -1, 1, Material.REDSTONE_TORCH), BlockPosition(0, -1, 0, Material.NETHERRACK), BlockPosition(0, -1, -1, Material.REDSTONE_TORCH),
-            BlockPosition(1, -1, 1, Material.AIR), BlockPosition(1, -1, 0, Material.REDSTONE_TORCH), BlockPosition(1, -1, -1, Material.AIR)
-        )
-
         var isTotem = 0
-        for (bp in totemBlocks) {
+        for (bp in totemStructure) {
             val b = world.getBlockAt(block.x + bp.x, block.y + bp.y, block.z + bp.z)
-            if (b.type != bp.type) break
-            isTotem++
+            if (b.type == bp.type) isTotem++
         }
 
-        if (isTotem == 18) {
-            if (plugin.config.getBoolean("herobrine.totem-enabled", false)) {
-                player.sendMessage(Component.text("Herobrine is already here...").color(NamedTextColor.DARK_RED))
-                event.isCancelled = true
-                return
-            }
-
-            for (w in plugin.server.worlds) {
-                for (entity in w.entities) {
-                    if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) {
-                        entity.remove()
-                    }
-                }
-            }
-
-            player.sendMessage(Component.text("Herobrine come back!").color(NamedTextColor.RED))
+        if (isTotem >= 13) {
+            if (plugin.config.getBoolean("herobrine.totem-enabled", false)) return
             world.strikeLightningEffect(block.location)
 
             val zombie = world.spawnEntity(player.location, EntityType.ZOMBIE) as Zombie
             zombie.addScoreboardTag("herobrine")
-            zombie.isCustomNameVisible = false
+            zombie.isPersistent = true
             zombie.isSilent = true
             zombie.removeWhenFarAway = false
-            zombie.isPersistent = true
             zombie.setAdult()
             zombie.setShouldBurnInDay(false)
 
@@ -83,6 +62,8 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
             zombie.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = 8.0
             zombie.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = 0.32
             zombie.getAttribute(Attribute.KNOCKBACK_RESISTANCE)?.baseValue = 1.0
+
+            zombie.addPotionEffect(PotionEffect(PotionEffectType.INVISIBILITY, Int.MAX_VALUE, 1, false, false))
 
             val equipment = zombie.equipment
             if (equipment != null) {
@@ -102,51 +83,37 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
                 equipment.bootsDropChance = 0f
             }
 
-            zombie.addPotionEffect(PotionEffect(PotionEffectType.INVISIBILITY, Int.MAX_VALUE, 1, false, false))
-
             plugin.config.set("totem.world", world.name)
             plugin.config.set("totem.x", block.x)
-            plugin.config.set("totem.y", block.y - 1)
+            plugin.config.set("totem.y", block.y)
             plugin.config.set("totem.z", block.z)
-
             plugin.config.set("herobrine.totem-enabled", true)
             plugin.saveConfig()
 
-            HerobrineAI(plugin, zombie).runTaskTimer(plugin, 0L, 1L)
+            HerobrineAi(plugin, zombie).runTaskTimer(plugin, 0L, 1L)
         }
     }
 
     @EventHandler
     fun onBlockBreak(event: BlockBreakEvent) {
         if (!plugin.config.getBoolean("herobrine.totem-enabled", false)) return
-
         val tw = plugin.config.getString("totem.world") ?: return
         if (event.block.world.name != tw) return
-
         val tx = plugin.config.getInt("totem.x")
         val ty = plugin.config.getInt("totem.y")
         val tz = plugin.config.getInt("totem.z")
-
-        val bx = event.block.x
-        val by = event.block.y
-        val bz = event.block.z
-
-        if (Math.abs(bx - tx) <= 1 && Math.abs(bz - tz) <= 1 && (by == ty || by == ty - 1)) {
-
+        val world = event.block.world
+        var remainingBlocks = 0
+        for (bp in totemStructure) {
+            val b = world.getBlockAt(tx + bp.x, ty + bp.y, tz + bp.z)
+            if (b.location == event.block.location) continue
+            if (b.type == bp.type) remainingBlocks++
+        }
+        if (remainingBlocks == 0) {
             plugin.config.set("herobrine.totem-enabled", false)
             plugin.saveConfig()
-
-            val world = event.block.world
             world.strikeLightningEffect(event.block.location)
-            world.playSound(event.block.location, Sound.ENTITY_ENDER_DRAGON_DEATH, 1.0f, 0.5f)
-
-            Bukkit.broadcast(Component.text("The curse has been lifted...").color(NamedTextColor.GREEN))
-
-            for (entity in world.entities) {
-                if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) {
-                    entity.health = 0.0
-                }
-            }
+            for (entity in world.entities) if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) entity.remove()
         }
     }
 
@@ -154,22 +121,18 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
         val texture = "eyJ0ZXh0dXJlcyI6eyJTS0lOIjp7InVybCI6Imh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYmE2YmZkOTU0MTU4YTcxMWE0MWNjMTNkYjYxN2M4ODc1ZDIzMDRhOTFkOTI4ZWFmZDJmNDU1ZDM0YzM0MmU0In19fQ=="
         try {
             val profileClass = Class.forName("com.mojang.authlib.GameProfile")
+            val profile = profileClass.getConstructor(UUID::class.java, String::class.java).newInstance(UUID.randomUUID(), null)
             val propertyClass = Class.forName("com.mojang.authlib.properties.Property")
             val propertyMapClass = Class.forName("com.mojang.authlib.properties.PropertyMap")
-
-            val profile = profileClass.getConstructor(UUID::class.java, String::class.java).newInstance(UUID.randomUUID(), null)
             val property = try {
                 propertyClass.getConstructor(String::class.java, String::class.java).newInstance("textures", texture)
             } catch (e: NoSuchMethodException) {
                 propertyClass.getConstructor(String::class.java, String::class.java, String::class.java).newInstance("textures", texture, null)
             }
-
             val getProperties = profileClass.getMethod("getProperties")
             val properties = getProperties.invoke(profile)
-
             val putMethod = propertyMapClass.getMethod("put", Any::class.java, Any::class.java)
             putMethod.invoke(properties, "textures", property)
-
             val profileField: Field = meta.javaClass.getDeclaredField("profile")
             profileField.isAccessible = true
             profileField.set(meta, profile)
