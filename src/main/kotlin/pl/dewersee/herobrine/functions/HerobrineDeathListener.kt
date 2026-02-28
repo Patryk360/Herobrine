@@ -2,14 +2,9 @@ package pl.dewersee.herobrine.functions
 
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
-import org.bukkit.Bukkit
-import org.bukkit.Color
-import org.bukkit.Location
-import org.bukkit.Material
-import org.bukkit.Particle
-import org.bukkit.Sound
+import org.bukkit.*
+import org.bukkit.attribute.Attribute
 import org.bukkit.entity.EntityType
-import org.bukkit.entity.Player
 import org.bukkit.entity.Zombie
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -22,7 +17,7 @@ import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import org.bukkit.scheduler.BukkitRunnable
 import java.lang.reflect.Field
-import java.util.UUID
+import java.util.*
 
 class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
 
@@ -41,11 +36,9 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
             event.drops.clear()
             event.droppedExp = 0
 
-            // Jeśli totem wciąż działa
             if (plugin.config.getBoolean("herobrine.totem-enabled", false)) {
                 Bukkit.broadcast(Component.text("You cannot kill me...").color(NamedTextColor.DARK_RED))
 
-                // POBIERANIE CZASU ODRODZENIA Z CONFIGU (Domyślnie 120 sek)
                 val deathTimeoutSeconds = plugin.config.getInt("herobrine.death-timeout", 120)
                 val deathTimeoutTicks = deathTimeoutSeconds * 20L
 
@@ -53,7 +46,7 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
                     override fun run() {
                         respawnHerobrine()
                     }
-                }.runTaskLater(plugin, deathTimeoutTicks) // Odrodzi za czas wpisany w pliku
+                }.runTaskLater(plugin, deathTimeoutTicks)
             } else {
                 plugin.config.set("herobrine.death", true)
                 plugin.saveConfig()
@@ -62,7 +55,6 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
     }
 
     private fun respawnHerobrine() {
-        // Zanim się odrodzi, upewnijmy się, że gracz nie wyłączył totemu w międzyczasie!
         if (!plugin.config.getBoolean("herobrine.totem-enabled", false)) return
 
         val player = plugin.server.onlinePlayers.randomOrNull() ?: return
@@ -81,6 +73,12 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
         zombie.isPersistent = true
         zombie.setAdult()
         zombie.setShouldBurnInDay(false)
+
+        zombie.getAttribute(Attribute.MAX_HEALTH)?.baseValue = 150.0
+        zombie.health = 150.0
+        zombie.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = 8.0
+        zombie.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = 0.32
+        zombie.getAttribute(Attribute.KNOCKBACK_RESISTANCE)?.baseValue = 1.0
 
         val equipment = zombie.equipment
         if (equipment != null) {

@@ -6,8 +6,8 @@ import org.bukkit.Bukkit
 import org.bukkit.Color
 import org.bukkit.Material
 import org.bukkit.Sound
+import org.bukkit.attribute.Attribute
 import org.bukkit.entity.EntityType
-import org.bukkit.entity.Player
 import org.bukkit.entity.Zombie
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
@@ -20,7 +20,7 @@ import org.bukkit.plugin.java.JavaPlugin
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import java.lang.reflect.Field
-import java.util.UUID
+import java.util.*
 
 data class BlockPosition(val x: Int, val y: Int, val z: Int, val type: Material)
 
@@ -52,6 +52,20 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
         }
 
         if (isTotem == 18) {
+            if (plugin.config.getBoolean("herobrine.totem-enabled", false)) {
+                player.sendMessage(Component.text("Herobrine is already here...").color(NamedTextColor.DARK_RED))
+                event.isCancelled = true
+                return
+            }
+
+            for (w in plugin.server.worlds) {
+                for (entity in w.entities) {
+                    if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) {
+                        entity.remove()
+                    }
+                }
+            }
+
             player.sendMessage(Component.text("Herobrine come back!").color(NamedTextColor.RED))
             world.strikeLightningEffect(block.location)
 
@@ -63,6 +77,12 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
             zombie.isPersistent = true
             zombie.setAdult()
             zombie.setShouldBurnInDay(false)
+
+            zombie.getAttribute(Attribute.MAX_HEALTH)?.baseValue = 150.0
+            zombie.health = 150.0
+            zombie.getAttribute(Attribute.ATTACK_DAMAGE)?.baseValue = 8.0
+            zombie.getAttribute(Attribute.MOVEMENT_SPEED)?.baseValue = 0.32
+            zombie.getAttribute(Attribute.KNOCKBACK_RESISTANCE)?.baseValue = 1.0
 
             val equipment = zombie.equipment
             if (equipment != null) {
@@ -84,7 +104,6 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
 
             zombie.addPotionEffect(PotionEffect(PotionEffectType.INVISIBILITY, Int.MAX_VALUE, 1, false, false))
 
-            // Zapisujemy pozycję totemu (Netherrack)
             plugin.config.set("totem.world", world.name)
             plugin.config.set("totem.x", block.x)
             plugin.config.set("totem.y", block.y - 1)
@@ -97,7 +116,6 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
         }
     }
 
-    // --- ZNISZCZENIE TOTEMU ---
     @EventHandler
     fun onBlockBreak(event: BlockBreakEvent) {
         if (!plugin.config.getBoolean("herobrine.totem-enabled", false)) return
@@ -113,10 +131,8 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
         val by = event.block.y
         val bz = event.block.z
 
-        // Jeśli gracz niszczy dowolny blok w obrębie struktury totemu (podstawa 3x3 lub Netherrack)
         if (Math.abs(bx - tx) <= 1 && Math.abs(bz - tz) <= 1 && (by == ty || by == ty - 1)) {
 
-            // Dezaktywacja klątwy
             plugin.config.set("herobrine.totem-enabled", false)
             plugin.saveConfig()
 
@@ -126,10 +142,9 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
 
             Bukkit.broadcast(Component.text("The curse has been lifted...").color(NamedTextColor.GREEN))
 
-            // Zabijamy wszystkie instancje Herobrine'a na świecie
             for (entity in world.entities) {
                 if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) {
-                    entity.health = 0.0 // To uruchomi animację śmierci, ale nie odrodzi go, bo totem-enabled = false
+                    entity.health = 0.0
                 }
             }
         }

@@ -29,7 +29,6 @@ class HerobrineAI(val plugin: JavaPlugin, val herobrine: Zombie) : BukkitRunnabl
             return
         }
 
-        // --- SPRAWDZANIE OBRONY TOTEMU (RAGE MODE) ---
         val tw = plugin.config.getString("totem.world")
         if (tw != null && herobrine.world.name == tw) {
             val tx = plugin.config.getInt("totem.x")
@@ -60,7 +59,6 @@ class HerobrineAI(val plugin: JavaPlugin, val herobrine: Zombie) : BukkitRunnabl
                 return
             }
         }
-        // ----------------------------------------------
 
         timer++
 
@@ -84,11 +82,9 @@ class HerobrineAI(val plugin: JavaPlugin, val herobrine: Zombie) : BukkitRunnabl
             }
         }
 
-        // POBIERANIE CZASU Z CONFIGU (Domyślnie 60 sekund jeśli nie znajdzie)
         val tpTimeoutSeconds = plugin.config.getInt("herobrine.tp-timeout", 60)
         val tpTimeoutTicks = tpTimeoutSeconds * 20
 
-        // Sprawdzanie czy minął czas
         if (timer >= tpTimeoutTicks) {
             val action = (1..100).random()
             when {
