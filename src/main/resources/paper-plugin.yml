@@ -9,3 +9,6 @@ permissions:
   herobrine.use:
     description: Pozwala uzywac komendy /herobrine force
     default: op
+  herobrine.reload:
+    description: Pozwala uzywac komendy /hreload
+    default: op
