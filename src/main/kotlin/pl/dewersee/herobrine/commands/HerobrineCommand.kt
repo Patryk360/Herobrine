@@ -35,16 +35,33 @@ class HerobrineCommand(val plugin: HerobrinePlugin) : CommandExecutor, TabComple
             return true
         }
 
+        if (args.size > 3) {
+            sender.sendMessage(Component.text("Uzycie: /herobrine force <event> [gracz]").color(NamedTextColor.RED))
+            return true
+        }
+
+        val eventName = args[1].lowercase()
+        if (eventName !in events) {
+            sender.sendMessage(Component.text("Nieznany event!").color(NamedTextColor.RED))
+            return true
+        }
+
         val ai = HerobrineAi.instance
-        if (ai == null) {
+        if (ai == null || ai.herobrine.isDead) {
             sender.sendMessage(Component.text("Herobrine nie jest aktywny!").color(NamedTextColor.RED))
             return true
         }
 
         var target: Player? = null
-        if (args.size >= 3) target = Bukkit.getPlayer(args[2])
+        if (args.size == 3) {
+            target = Bukkit.getPlayer(args[2])
+            if (target == null) {
+                sender.sendMessage(Component.text("Nie znaleziono gracza: ${args[2]}").color(NamedTextColor.RED))
+                return true
+            }
+        }
 
-        when (args[1].lowercase()) {
+        when (eventName) {
             "cage" -> ai.triggerCageTrap(target)
             "creeper" -> ai.fakeCreeperEvent(target)
             "minion" -> ai.minionArmyEvent(target)

@@ -47,6 +47,10 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
 
         if (isTotem >= 13) {
             if (plugin.config.getBoolean("herobrine.totem-enabled", false)) return
+            if (HerobrineAi.isActive()) {
+                player.sendMessage("Herobrine juz istnieje.")
+                return
+            }
             world.strikeLightningEffect(block.location)
 
             val zombie = world.spawnEntity(player.location, EntityType.ZOMBIE) as Zombie
@@ -88,6 +92,7 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
             plugin.config.set("totem.y", block.y)
             plugin.config.set("totem.z", block.z)
             plugin.config.set("herobrine.totem-enabled", true)
+            plugin.config.set("herobrine.death", false)
             plugin.saveConfig()
 
             HerobrineAi(plugin, zombie).runTaskTimer(plugin, 0L, 1L)
@@ -97,23 +102,32 @@ class HerobrineTotem(val plugin: JavaPlugin) : Listener {
     @EventHandler
     fun onBlockBreak(event: BlockBreakEvent) {
         if (!plugin.config.getBoolean("herobrine.totem-enabled", false)) return
-        val tw = plugin.config.getString("totem.world") ?: return
-        if (event.block.world.name != tw) return
-        val tx = plugin.config.getInt("totem.x")
-        val ty = plugin.config.getInt("totem.y")
-        val tz = plugin.config.getInt("totem.z")
-        val world = event.block.world
-        var remainingBlocks = 0
-        for (bp in totemStructure) {
-            val b = world.getBlockAt(tx + bp.x, ty + bp.y, tz + bp.z)
-            if (b.location == event.block.location) continue
-            if (b.type == bp.type) remainingBlocks++
+        val totemWorld = plugin.config.getString("totem.world") ?: return
+        if (event.block.world.name != totemWorld) return
+        val totemX = plugin.config.getInt("totem.x")
+        val totemY = plugin.config.getInt("totem.y")
+        val totemZ = plugin.config.getInt("totem.z")
+        val brokenBlock = event.block
+        val isTotemBlock = totemStructure.any { position ->
+            brokenBlock.x == totemX + position.x &&
+                brokenBlock.y == totemY + position.y &&
+                brokenBlock.z == totemZ + position.z &&
+                brokenBlock.type == position.type
         }
-        if (remainingBlocks == 0) {
-            plugin.config.set("herobrine.totem-enabled", false)
-            plugin.saveConfig()
-            world.strikeLightningEffect(event.block.location)
-            for (entity in world.entities) if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) entity.remove()
+        if (!isTotemBlock) return
+        plugin.config.set("herobrine.totem-enabled", false)
+        plugin.config.set("herobrine.death", false)
+        plugin.config.set("totem", null)
+        plugin.saveConfig()
+        val world = brokenBlock.world
+        world.strikeLightningEffect(brokenBlock.location)
+        HerobrineAi.shutdown()
+        for (loadedWorld in plugin.server.worlds) {
+            for (entity in loadedWorld.entities) {
+                if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) {
+                    entity.remove()
+                }
+            }
         }
     }
 
