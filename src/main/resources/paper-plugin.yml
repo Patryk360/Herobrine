@@ -1,7 +1,10 @@
 name: Herobrine
-version: '0.0.1'
+version: '${version}'
 main: pl.dewersee.herobrine.HerobrinePlugin
 api-version: '1.21'
+description: Plugin dodajacy Herobrine
+author: NeXi
+website: https://github.com/Patryk360/Herobrine
 permissions:
   herobrine.use:
     description: Pozwala uzywac komendy /herobrine force
