@@ -26,6 +26,9 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
         val entity = event.entity
 
         if (entity is Zombie && entity.scoreboardTags.contains("herobrine")) {
+            if (HerobrineAi.instance?.herobrine == entity) {
+                HerobrineAi.shutdown()
+            }
             val loc = entity.location
             val world = loc.world
 
@@ -39,14 +42,9 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
             if (plugin.config.getBoolean("herobrine.totem-enabled", false)) {
                 Bukkit.broadcast(Component.text("You cannot kill me...").color(NamedTextColor.DARK_RED))
 
-                val deathTimeoutSeconds = plugin.config.getInt("herobrine.death-timeout", 120)
+                val deathTimeoutSeconds = plugin.config.getInt("herobrine.death-timeout", 120).coerceIn(5, 86400)
                 val deathTimeoutTicks = deathTimeoutSeconds * 20L
-
-                object : BukkitRunnable() {
-                    override fun run() {
-                        respawnHerobrine()
-                    }
-                }.runTaskLater(plugin, deathTimeoutTicks)
+                scheduleRespawn(deathTimeoutTicks)
             } else {
                 plugin.config.set("herobrine.death", true)
                 plugin.saveConfig()
@@ -54,8 +52,23 @@ class HerobrineDeathListener(val plugin: JavaPlugin) : Listener {
         }
     }
 
+    private fun scheduleRespawn(delayTicks: Long) {
+        object : BukkitRunnable() {
+            override fun run() {
+                if (!plugin.config.getBoolean("herobrine.totem-enabled", false)) return
+                if (HerobrineAi.isActive()) return
+                if (plugin.server.onlinePlayers.isEmpty()) {
+                    scheduleRespawn(1200L)
+                    return
+                }
+                respawnHerobrine()
+            }
+        }.runTaskLater(plugin, delayTicks)
+    }
+
     private fun respawnHerobrine() {
         if (!plugin.config.getBoolean("herobrine.totem-enabled", false)) return
+        if (HerobrineAi.isActive()) return
 
         val player = plugin.server.onlinePlayers.randomOrNull() ?: return
         val world = player.world

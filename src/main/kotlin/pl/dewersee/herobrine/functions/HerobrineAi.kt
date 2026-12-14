@@ -28,6 +28,16 @@ class HerobrineAi(val plugin: JavaPlugin, val herobrine: Zombie) : BukkitRunnabl
 
     companion object {
         var instance: HerobrineAi? = null
+
+        fun isActive(): Boolean {
+            val current = instance ?: return false
+            return !current.herobrine.isDead
+        }
+
+        fun shutdown() {
+            instance?.cancel()
+            instance = null
+        }
     }
 
     init {
@@ -125,7 +135,7 @@ class HerobrineAi(val plugin: JavaPlugin, val herobrine: Zombie) : BukkitRunnabl
             }
         }
 
-        val tpTimeoutSeconds = plugin.config.getInt("herobrine.tp-timeout", 30)
+        val tpTimeoutSeconds = plugin.config.getInt("herobrine.tp-timeout", 20).coerceIn(5, 3600)
         val tpTimeoutTicks = tpTimeoutSeconds * 20
 
         if (timer >= tpTimeoutTicks) {
